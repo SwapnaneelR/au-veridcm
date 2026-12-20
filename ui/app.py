@@ -62,13 +62,13 @@ def _conf_color(conf: float) -> str:
 
 def main():
     st.set_page_config(
-        page_title="Aureka — IPO Note Automation",
+        page_title="AU VeriDCM — IPO Note Automation",
         page_icon="📊",
         layout="wide",
     )
 
     st.markdown(
-        "<h1 style='color:#1A3A5C'>📊 Aureka — IPO Note & Working Automation</h1>"
+        "<h1 style='color:#E8601C'>📊 AU VeriDCM — IPO Note & Investment Working Automation</h1>"
         "<p style='color:#888;font-size:12px'>"
         "FOR INTERNAL USE ONLY | CONFIDENTIAL | Human validation required before IC submission"
         "</p>",

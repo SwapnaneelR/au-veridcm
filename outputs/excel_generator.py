@@ -99,7 +99,7 @@ def _write_value(ws, row, col, value, ef: Optional[ExtractedField] = None,
         elif ef.conflict_flag:
             cell.fill = _fill(C_MANUAL)
         # Add citation comment
-        cmt = Comment(_comment_text(ef), "Aureka")
+        cmt = Comment(_comment_text(ef), "AU VeriDCM")
         cmt.width = 280
         cmt.height = 100
         cell.comment = cmt
@@ -375,7 +375,7 @@ def _build_financial_summary(ws, store: ExtractionStore):
             if source_ef and source_ef.confidence < 0.70:
                 cell.fill = _fill(C_LOW_CONF)
             if source_ef:
-                cmt = Comment(_comment_text(source_ef), "Aureka")
+                cmt = Comment(_comment_text(source_ef), "AU VeriDCM")
                 cell.comment = cmt
 
         # CAGR column
@@ -481,7 +481,7 @@ def _build_financial_summary(ws, store: ExtractionStore):
             cell.border = BORDER_THIN
             cell.alignment = _align("right")
             if f_obj:
-                cell.comment = Comment(_comment_text(f_obj), "Aureka")
+                cell.comment = Comment(_comment_text(f_obj), "AU VeriDCM")
             if v:
                 if col_i == 2: pe_vals.append(v)
                 elif col_i == 3: ev_vals.append(v)

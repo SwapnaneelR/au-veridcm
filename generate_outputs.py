@@ -20,7 +20,7 @@ from outputs.exception_report import generate_exception_report
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Aureka — Generate IPO Working, IC Note, and Exception Report",
+        description="AU VeriDCM — Generate IPO Working, IC Note, and Exception Report",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
