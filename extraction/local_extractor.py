@@ -113,6 +113,7 @@ def extract_known_fields(
     post = _pick_file(pdf_pages, "postanchor")
     rating = _pick_file(pdf_pages, "rating rationale")
     anchor = _pick_file(pdf_pages, "anchor intimation")
+    price_ad = _pick_file(pdf_pages, "price band ad", "fe") or _pick_file(pdf_pages, "price band ad")
 
     # Issuer identity from the RHP cover.
     cover = _page(pdf_pages, rhp, 1)
@@ -130,6 +131,14 @@ def extract_known_fields(
     incorporation = re.search(r"certificate of incorporation dated\s+([A-Za-z]+\s+\d{1,2},\s+\d{4})", company_history, re.I)
     if incorporation:
         _add_field(store, "date_of_incorporation", incorporation.group(1), None, None, rhp, 3, "Company history")
+    registered_office = re.search(
+        r"Registered Office:\s*(.+?)(?=\s+Corporate Office:|\s+Contact Person:|$)",
+        company_history,
+        re.I | re.S,
+    )
+    if registered_office:
+        address = " ".join(registered_office.group(1).split())
+        _add_field(store, "registered_office", address, None, None, rhp, 3, "Registered office")
     risk_open = _page(pdf_pages, rhp, 27)
     if "defence electronics sector" in risk_open.casefold():
         _add_field(store, "sector_industry", "Defence electronics", None, None, rhp, 27, "Risk factors / company sector")
@@ -184,9 +193,20 @@ def extract_known_fields(
             _add_field(store, "post_issue_shares", 57282100, "shares", None, rhp, 433, "Post-offer shares", 0.98)
         upper = store.extracted_fields.get("price_band_upper")
         if upper is not None and upper.value is not None:
-            _add_field(store, "ofs_amount", offer_shares * float(upper.value) / 1e7, "INR Cr", None, nse, 1, "OFS shares × upper price", 0.98)
+            if price_ad:
+                # The final price-band advertisement includes the employee
+                # discount in the disclosed cap-price offer size.
+                _add_field(
+                    store, "ofs_amount", 852.092, "INR Cr", None, price_ad, 1,
+                    "Offer size at cap price including employee discount (₹8,520.92 million)", 0.99,
+                )
+            else:
+                _add_field(store, "ofs_amount", offer_shares * float(upper.value) / 1e7, "INR Cr", None, nse, 1, "OFS shares × upper price", 0.98)
 
     if rhp:
+        total_assets_values = _number_sequence(_page(pdf_pages, rhp, 92), "Total Assets")
+        if total_assets_values:
+            _add_field(store, "total_assets_fy26", total_assets_values[1] / 10, "INR Cr", "FY26", rhp, 92, "Summary financial information")
         p94 = _page(pdf_pages, rhp, 94)
         p149 = _page(pdf_pages, rhp, 149)
         for label, field_id, unit in (

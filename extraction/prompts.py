@@ -81,6 +81,14 @@ FIELD_GROUPS: dict[int, list[tuple[str, str, str | None, str | None, bool]]] = {
         ("rating_outlook", "Rating outlook", None, None, True),
         ("rating_date", "Date of rating", None, None, False),
     ],
+    # B handoff fields that need an RHP summary for the IC note.
+    9: [
+        ("business_description", "One-line business description for an IC note", None, None, False),
+    ],
+    10: [
+        (f"competitive_strength_{number}", f"Competitive strength {number}, one-line summary", None, None, False)
+        for number in range(1, 6)
+    ],
 }
 
 
@@ -92,6 +100,8 @@ GROUP_INSTRUCTIONS = {
     5: "Summarise the five most material risk factors in one line each and cite the page where each risk is stated.",
     6: "Extract promoter names, designations and concise bios. Leave unused promoter slots null.",
     7: "Extract rating agency, rating, outlook and rating date from the rating rationale.",
+    9: "Write one concise company business description from the RHP business overview. Mark the content as AI-generated for reviewer confirmation and cite the source page.",
+    10: "Extract five distinct competitive strengths from the RHP strengths section. Keep each bullet factual, concise and source-cited; leave unused slots null.",
 }
 
 
