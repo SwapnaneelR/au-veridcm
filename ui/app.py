@@ -116,7 +116,15 @@ def main():
         with col_a:
             if st.button("▶ Run Extraction Pipeline", type="primary"):
                 main_path = os.path.join(os.path.dirname(__file__), "..", "main.py")
-                if os.path.exists(main_path):
+                abs_ipo_dir = os.path.join(os.path.dirname(__file__), "..", ipo_dir)
+                if not os.path.isdir(abs_ipo_dir):
+                    st.warning(
+                        f"Input directory `{ipo_dir}` not found. "
+                        "Upload documents to that folder, or use **Load Mock Store** below to run the demo."
+                    )
+                elif not os.path.exists(main_path):
+                    st.warning("main.py not found — using mock store (Tonbo fixture).")
+                else:
                     with st.spinner("Running extraction pipeline…"):
                         result = subprocess.run(
                             [sys.executable, main_path, "--ipo-dir", ipo_dir],
@@ -131,8 +139,6 @@ def main():
                     else:
                         st.error("Pipeline failed")
                         st.code(result.stderr)
-                else:
-                    st.warning("main.py not found — using mock store (Tonbo fixture).")
 
         with col_b:
             if st.button("🔄 Load Mock Store (Tonbo Fixture)"):
