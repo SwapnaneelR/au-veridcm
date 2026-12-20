@@ -75,6 +75,11 @@ def main():
         unsafe_allow_html=True,
     )
 
+    # Inject secrets into env so extraction pipeline can read them
+    for _key in ("GEMINI_API_KEY",):
+        if _key in st.secrets and not os.environ.get(_key):
+            os.environ[_key] = st.secrets[_key]
+
     store = _get_store()
     issuer = store.extracted_fields.get("issuer_name")
     issuer_name = issuer.value if issuer else store.ipo_id

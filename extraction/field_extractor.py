@@ -1,4 +1,4 @@
-"""Anthropic tool-use extractor with confidence and citation enforcement."""
+"""Gemini extractor with confidence and citation enforcement."""
 from __future__ import annotations
 
 import json
@@ -80,8 +80,8 @@ class FieldExtractor:
         self,
         store: ExtractionStore,
         client: Any | None = None,
-        model: str = "claude-haiku-4-5",
-        fallback_model: str = "claude-sonnet-4-6",
+        model: str = "gemini-2.0-flash",
+        fallback_model: str = "gemini-2.5-pro",
     ):
         self.store = store
         self.model = model
@@ -93,13 +93,15 @@ class FieldExtractor:
         if self._client_loaded:
             return self._client
         self._client_loaded = True
-        if not os.environ.get("ANTHROPIC_API_KEY"):
+        api_key = os.environ.get("GEMINI_API_KEY")
+        if not api_key:
             return None
         try:
-            import anthropic
+            import google.generativeai as genai
         except ImportError:
             return None
-        self._client = anthropic.Anthropic()
+        genai.configure(api_key=api_key)
+        self._client = genai.GenerativeModel(self.model)
         return self._client
 
     @staticmethod
@@ -118,7 +120,7 @@ class FieldExtractor:
     def _call(self, group_id: int, context: str, model: str) -> list[dict[str, Any]]:
         client = self._get_client()
         if client is None:
-            raise RuntimeError("Anthropic client or ANTHROPIC_API_KEY is unavailable")
+            raise RuntimeError("Gemini client or GEMINI_API_KEY is unavailable")
         response = client.messages.create(
             model=model,
             max_tokens=8192,
@@ -239,7 +241,7 @@ class FieldExtractor:
                 reason = "Value not found with confidence 0.60 or higher in the supplied source pages."
                 if error is not None:
                     if isinstance(error, RuntimeError):
-                        reason += " Anthropic enrichment was skipped because the client or API key is unavailable; manual source review is needed."
+                        reason += " Gemini enrichment was skipped because the client or API key is unavailable; manual source review is needed."
                     else:
                         reason += f" Extraction failed: {type(error).__name__}."
                 mandatory = definition[4]
