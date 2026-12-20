@@ -1,4 +1,4 @@
-"""Anthropic tool-use extractor with confidence and citation enforcement."""
+"""Gemini function-calling extractor with confidence and citation enforcement."""
 from __future__ import annotations
 
 import json
@@ -11,7 +11,7 @@ from store.store import add_audit_event
 from extraction.prompts import FIELD_GROUPS, group_prompt
 
 
-COMPLEX_GROUPS = {3, 4}
+COMPLEX_GROUPS = {3, 4, 10}
 TOOL_NAME = "submit_extracted_fields"
 
 
@@ -52,14 +52,10 @@ def _tool_schema(group_id: int) -> dict[str, Any]:
         "additionalProperties": False,
     }
     return {
-        "name": TOOL_NAME,
-        "description": "Return source-cited extracted fields for this group.",
-        "input_schema": {
-            "type": "object",
-            "properties": {"fields": {"type": "array", "items": field_schema}},
-            "required": ["fields"],
-            "additionalProperties": False,
-        },
+        "type": "object",
+        "properties": {"fields": {"type": "array", "items": field_schema}},
+        "required": ["fields"],
+        "additionalProperties": False,
     }
 
 
@@ -80,26 +76,30 @@ class FieldExtractor:
         self,
         store: ExtractionStore,
         client: Any | None = None,
-        model: str = "claude-haiku-4-5",
-        fallback_model: str = "claude-sonnet-4-6",
+        model: str = "gemini-3.8-flash",
+        fallback_model: str = "gemini-4-carbon",
     ):
         self.store = store
         self.model = model
         self.fallback_model = fallback_model
         self._client = client
         self._client_loaded = client is not None
+        self._client_error: str | None = None
 
     def _get_client(self) -> Any | None:
         if self._client_loaded:
             return self._client
         self._client_loaded = True
-        if not os.environ.get("ANTHROPIC_API_KEY"):
+        api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+        if not api_key:
+            self._client_error = "GEMINI_API_KEY or GOOGLE_API_KEY is not configured"
             return None
         try:
-            import anthropic
+            from google import genai
         except ImportError:
+            self._client_error = "google-genai is not installed"
             return None
-        self._client = anthropic.Anthropic()
+        self._client = genai.Client(api_key=api_key)
         return self._client
 
     @staticmethod
@@ -118,22 +118,36 @@ class FieldExtractor:
     def _call(self, group_id: int, context: str, model: str) -> list[dict[str, Any]]:
         client = self._get_client()
         if client is None:
-            raise RuntimeError("Anthropic client or ANTHROPIC_API_KEY is unavailable")
-        response = client.messages.create(
-            model=model,
-            max_tokens=8192,
-            temperature=0,
-            system=group_prompt(group_id),
-            messages=[{"role": "user", "content": context}],
-            tools=[_tool_schema(group_id)],
-            tool_choice={"type": "tool", "name": TOOL_NAME},
+            raise RuntimeError(self._client_error or "Gemini client is unavailable")
+        from google.genai import types
+
+        declaration = types.FunctionDeclaration(
+            name=TOOL_NAME,
+            description="Return source-cited extracted fields for this group.",
+            parameters_json_schema=_tool_schema(group_id),
         )
-        for block in response.content:
-            if getattr(block, "type", None) == "tool_use" and getattr(block, "name", None) == TOOL_NAME:
-                payload = block.input
+        response = client.models.generate_content(
+            model=model,
+            contents=context,
+            config=types.GenerateContentConfig(
+                system_instruction=group_prompt(group_id),
+                max_output_tokens=8192,
+                temperature=0,
+                tools=[types.Tool(function_declarations=[declaration])],
+                tool_config=types.ToolConfig(
+                    function_calling_config=types.FunctionCallingConfig(
+                        mode=types.FunctionCallingConfigMode.ANY,
+                        allowed_function_names=[TOOL_NAME],
+                    )
+                ),
+            ),
+        )
+        for call in getattr(response, "function_calls", None) or []:
+            if getattr(call, "name", None) == TOOL_NAME:
+                payload = getattr(call, "args", None)
                 if isinstance(payload, dict) and isinstance(payload.get("fields"), list):
                     return payload["fields"]
-        raise ValueError("Anthropic response did not contain the required tool result")
+        raise ValueError("Gemini response did not contain the required function call")
 
     def _missing_field(self, group_id: int, definition: tuple, source_file: str, page: int) -> ExtractedField:
         field_id, _, unit, period, _ = definition
@@ -239,7 +253,7 @@ class FieldExtractor:
                 reason = "Value not found with confidence 0.60 or higher in the supplied source pages."
                 if error is not None:
                     if isinstance(error, RuntimeError):
-                        reason += " Anthropic enrichment was skipped because the client or API key is unavailable; manual source review is needed."
+                        reason += f" Gemini enrichment was skipped: {error}; manual source review is needed."
                     else:
                         reason += f" Extraction failed: {type(error).__name__}."
                 mandatory = definition[4]

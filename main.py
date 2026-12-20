@@ -9,6 +9,7 @@ import sys
 from typing import Any
 
 from calculations.formula_engine import FormulaEngine
+from extraction.b_compat import apply_b_contract
 from extraction.conflict_detector import detect_conflicts
 from extraction.field_extractor import FieldExtractor
 from extraction.local_extractor import extract_known_fields
@@ -83,7 +84,7 @@ def _group_sources(
     post_name = next((name for name in all_pdf_text if "postanchor" in name.casefold()), None)
     anchor_name = next((name for name in all_pdf_text if "anchor intimation" in name.casefold()), None)
     rating_name = next((name for name in all_pdf_text if "rating rationale" in name.casefold()), None)
-    result: dict[int, dict[str, dict[int, Any]]] = {group: {} for group in range(1, 8)}
+    result: dict[int, dict[str, dict[int, Any]]] = {group: {} for group in (*range(1, 8), 9, 10)}
 
     if rhp_name:
         source_text = all_pdf_text[rhp_name]
@@ -101,6 +102,8 @@ def _group_sources(
             4: set(range(146, 161)),
             5: set(range(26, 89)),
             6: set(range(305, 326)),
+            9: set(range(40, 61)),
+            10: set(range(70, 91)),
         }
         for group_id, page_numbers in group_ranges.items():
             result[group_id][rhp_name] = _select_pages(rhp_full, page_numbers)
@@ -122,8 +125,9 @@ def run_pipeline(
     ipo_dirs: list[str | Path],
     output_path: str | Path = "store/extraction_store.json",
     ipo_id: str = "tonbo-imaging-india-limited",
-    model: str = "claude-haiku-4-5",
+    model: str = "gemini-3.8-flash",
     run_llm: bool = True,
+    fallback_model: str = "gemini-4-carbon",
 ) -> ExtractionStore:
     store = ExtractionStore(
         ipo_id=ipo_id,
@@ -185,10 +189,11 @@ def run_pipeline(
 
     if run_llm:
         group_sources = _group_sources(all_pdf_text, rhp_pages, nse_pages, post_pages, anchor_pages, rating_pages)
-        FieldExtractor(store, model=model).extract_all(group_sources)
+        FieldExtractor(store, model=model, fallback_model=fallback_model).extract_all(group_sources)
 
     FormulaEngine(store).from_fields()
     _clear_calculated_field_placeholders(store)
+    apply_b_contract(store)
     detect_conflicts(store)
     save(store, output_path)
     print(
@@ -204,7 +209,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ipo-dir", action="append", type=Path, help="Input directory; repeat for additional A-stream input folders")
     parser.add_argument("--output", type=Path, default=Path("store/extraction_store.json"))
     parser.add_argument("--ipo-id", default="tonbo-imaging-india-limited")
-    parser.add_argument("--model", default="claude-haiku-4-5")
+    parser.add_argument("--model", default="gemini-3.8-flash")
+    parser.add_argument("--fallback-model", default="gemini-4-carbon")
     parser.add_argument("--no-llm", action="store_true", help="Use deterministic extraction only")
     parser.add_argument("--mock", action="store_true", help="Copy the checked-in Workstream A mock fixture")
     parser.add_argument("--mock-input", type=Path, default=Path("store/mock_store.json"))
@@ -222,7 +228,14 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if not args.ipo_dir:
             parser.error("--ipo-dir is required unless --mock is set")
-        run_pipeline(args.ipo_dir, args.output, args.ipo_id, args.model, not args.no_llm)
+        run_pipeline(
+            args.ipo_dir,
+            args.output,
+            args.ipo_id,
+            model=args.model,
+            run_llm=not args.no_llm,
+            fallback_model=args.fallback_model,
+        )
         return 0
     except Exception as exc:
         print(f"Workstream A pipeline failed: {type(exc).__name__}: {exc}", file=sys.stderr)
