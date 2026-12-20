@@ -1,2 +1,32 @@
 Agent.md
 .env
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# Runtime artifacts
+outputs/generated/
+store/extraction_store.json
+store/extraction_store.json.tmp
+store/mock_store.json
+*.un~
+
+# Input documents (large PDFs — keep locally, not in git)
+inputs/
+usecase*/
+UC2_IPO_Note_and_Investment_Working_Automation*.pdf
+
+# Streamlit
+.streamlit/secrets.toml
+
+# OS
+.DS_Store
+Thumbs.db
