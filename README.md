@@ -1,4 +1,4 @@
-# Aureka — AI-Powered IPO Note & Investment Working Automation
+# AU VeriDCM — AI-Powered IPO Note & Investment Working Automation
 
 Automates first-draft IPO analysis for a bank's DCM team. Ingests regulatory documents, extracts data with LLM, runs deterministic calculations, checks investment policy compliance, and generates a pre-filled Excel working + Word IC Note + Exception Report — with full source citations and audit trail.
 
